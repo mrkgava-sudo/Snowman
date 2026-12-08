@@ -60,7 +60,10 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGFloat _screenHeight;
     CGFloat _gazeY;
     CGFloat _focusAmount;
+    CFTimeInterval _focusUntil;
+    CGFloat _focusVelocity;
 }
+- (void)handleReadingSwipe:(CGFloat)deltaY;
 - (void)start;
 @end
 
@@ -130,6 +133,14 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     _fallen = NO;
     _graveShown = NO;
     _fallRotation = 0;
+}
+
+- (void)handleReadingSwipe:(CGFloat)deltaY {
+    // A vertical content swipe is treated as the user moving through text.
+    // Trigger a strong, brief magnifying-glass reaction without moving the head.
+    _focusUntil = CACurrentMediaTime() + 1.15;
+    _focusAmount = 1.0;
+    _focusVelocity = 0.0;
 }
 
 - (void)start {
@@ -328,12 +339,15 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGFloat frame = (CGFloat)MIN(0.033, MAX(0.001, now-_lastFrame));
     _lastFrame = now;
 
-    // Read from the top of the display toward the bottom, then glance back up.
+    // Follow the text while the user scrolls; hold the enlarged head briefly,
+    // then ease it back to normal. Eye direction still scans down the display.
+    CGFloat targetFocus = now < _focusUntil ? 1.0 : 0.0;
+    CGFloat focusBlend = 1.0 - exp(-frame * (targetFocus > _focusAmount ? 18.0 : 3.2));
+    _focusAmount += (targetFocus - _focusAmount) * focusBlend;
     CGFloat gazePhase = fmod(now, 2.4);
     CGFloat gazeProgress = gazePhase < 1.85 ? gazePhase / 1.85 : 0.0;
     gazeProgress = gazeProgress * gazeProgress * (3.0 - 2.0 * gazeProgress);
     _gazeY = -0.12 + gazeProgress * 0.78;
-    _focusAmount = gazeProgress;
 
     if (_fallen) {
         _fallRotation += frame*2.8;
@@ -394,7 +408,7 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGContextFillPath(ctx);
 
     // He leans into the screen: head and face grow together while focusing.
-    CGFloat focusScale = 1.0 + _focusAmount * 0.55;
+    CGFloat focusScale = 1.0 + _focusAmount * 1.10;
     CGContextSaveGState(ctx);
     CGContextTranslateCTM(ctx, head.x, head.y);
     CGContextScaleCTM(ctx, focusScale, focusScale);
@@ -480,6 +494,36 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
 @end
 
 static SnowmanWindow *gSnowmanWindow;
+static SnowmanView *gSnowmanView;
+
+%hook UIApplication
+- (void)sendEvent:(UIEvent *)event {
+    static UITouch *trackedTouch = nil;
+    static CGPoint previousPoint = {0,0};
+    NSSet<UITouch *> *touches = event.allTouches;
+    for (UITouch *touch in touches) {
+        if (touch.phase == UITouchPhaseBegan) {
+            trackedTouch = touch;
+            previousPoint = [touch locationInView:nil];
+        } else if (touch == trackedTouch && touch.phase == UITouchPhaseMoved) {
+            CGPoint point = [touch locationInView:nil];
+            CGFloat dx = point.x - previousPoint.x;
+            CGFloat dy = point.y - previousPoint.y;
+            if (fabs(dy) > 9.0 && fabs(dy) > fabs(dx) * 1.15 && gSnowmanView) {
+                [gSnowmanView handleReadingSwipe:dy];
+            }
+            previousPoint = point;
+        } else if (touch == trackedTouch &&
+                   (touch.phase == UITouchPhaseEnded || touch.phase == UITouchPhaseCancelled)) {
+            trackedTouch = nil;
+        }
+    }
+    %orig;
+}
+%end
+
+static SnowmanWindow *gSnowmanWindow;
+static SnowmanView *gSnowmanView;
 
 static void SnowmanInstallWindow(void) {
     if (gSnowmanWindow) return;
@@ -508,6 +552,7 @@ static void SnowmanInstallWindow(void) {
     window.opaque=NO;
     window.hidden=NO;
     gSnowmanWindow=window;
+    gSnowmanView=view;
     [view start];
     NSLog(@"[Snowman] Gravity climber attached below Dynamic Island");
 }
