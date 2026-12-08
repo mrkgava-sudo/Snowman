@@ -85,7 +85,8 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
         _screenHeight = CGRectGetHeight(frame);
         _motion = [CMMotionManager new];
         _motion.deviceMotionUpdateInterval = 1.0 / 60.0;
-        _gravity = CGPointMake(0, 1);
+        _gravity = CGPointZero;
+        _userAcceleration = CGPointZero;
         _leftAttached = YES;
         _rightAttached = YES;
         [self resetPerson];
@@ -135,12 +136,15 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
         [_motion startDeviceMotionUpdatesToQueue:NSOperationQueue.mainQueue
                                      withHandler:^(CMDeviceMotion *motion, NSError *error) {
             if (error || !motion) return;
-            // Keep the character calm when the phone is flat, but project real gravity
-            // into the display plane when the phone is lifted or rotated.
-            view->_gravity = CGPointMake(motion.gravity.x, -motion.gravity.y);
-            view->_userAcceleration = CGPointMake(motion.userAcceleration.x,
-                                                   -motion.userAcceleration.y);
-            view->_rotationRate = motion.rotationRate.z;
+            // Low-pass sensor input to remove tiny gyro/accelerometer noise.
+            CGPoint measuredGravity = CGPointMake(motion.gravity.x, -motion.gravity.y);
+            CGPoint measuredAcceleration = CGPointMake(motion.userAcceleration.x,
+                                                        -motion.userAcceleration.y);
+            view->_gravity = SMAdd(SMMul(view->_gravity, 0.82),
+                                   SMMul(measuredGravity, 0.18));
+            view->_userAcceleration = SMAdd(SMMul(view->_userAcceleration, 0.72),
+                                            SMMul(measuredAcceleration, 0.28));
+            view->_rotationRate = view->_rotationRate * 0.78 + motion.rotationRate.z * 0.22;
             view->_lastMotionTime = CACurrentMediaTime();
         }];
     }
@@ -157,12 +161,13 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
 }
 
 - (CGPoint)acceleration {
-    CGFloat gx = _gravity.x * 760.0 + _userAcceleration.x * 1250.0;
-    CGFloat gy = 430.0 + _gravity.y * 560.0 - _userAcceleration.y * 1250.0;
-    // Angular velocity adds a small tangential force; it is deliberately damped.
-    gx += SMClamp(_rotationRate, -4.0, 4.0) * 75.0;
-    return CGPointMake(SMClamp(gx, -1450.0, 1450.0),
-                       SMClamp(gy, 170.0, 1500.0));
+    // CoreMotion gravity is already normalized. A face-up phone has almost no
+    // gravity projected onto the screen, so the character can hang quietly.
+    CGFloat gx = _gravity.x * 900.0 + _userAcceleration.x * 190.0;
+    CGFloat gy = 65.0 + _gravity.y * 900.0 - _userAcceleration.y * 190.0;
+    gx += SMClamp(_rotationRate, -3.5, 3.5) * 22.0;
+    return CGPointMake(SMClamp(gx, -1050.0, 1050.0),
+                       SMClamp(gy, -900.0, 1050.0));
 }
 
 - (void)applyLink:(BodyLink)link dt:(CGFloat)dt {
@@ -171,37 +176,44 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGPoint delta = SMSub(b->p, a->p);
     CGFloat length = hypot(delta.x, delta.y);
     if (length < 0.001) return;
+
     CGPoint direction = SMMul(delta, 1.0/length);
-    CGFloat relativeSpeed = (b->v.x-a->v.x)*direction.x + (b->v.y-a->v.y)*direction.y;
-    CGFloat force = (length-link.rest)*link.stiffness + relativeSpeed*link.damping;
-    CGPoint impulse = SMMul(direction, force*dt);
-    a->v = SMAdd(a->v, SMMul(impulse, 1.0/a->mass));
-    b->v = SMSub(b->v, SMMul(impulse, 1.0/b->mass));
+    CGFloat invA = ((link.a == PartLeftHand && _leftAttached) ||
+                    (link.a == PartRightHand && _rightAttached)) ? 0.0 : 1.0/a->mass;
+    CGFloat invB = ((link.b == PartLeftHand && _leftAttached) ||
+                    (link.b == PartRightHand && _rightAttached)) ? 0.0 : 1.0/b->mass;
+    CGFloat invSum = invA + invB;
+    if (invSum < 0.0001) return;
+
+    // Position-based distance constraints keep the tiny skeleton coherent
+    // without the spring oscillation that made the old model jitter.
+    CGFloat error = length - link.rest;
+    CGPoint correction = SMMul(direction, error * 0.72 / invSum);
+    a->p = SMAdd(a->p, SMMul(correction, invA));
+    b->p = SMSub(b->p, SMMul(correction, invB));
+
+    CGFloat relativeSpeed = (b->v.x-a->v.x)*direction.x +
+                            (b->v.y-a->v.y)*direction.y;
+    CGFloat damping = 1.0 - exp(-MIN(20.0, link.damping) * dt * 0.8);
+    CGFloat impulse = relativeSpeed * damping / invSum;
+    a->v = SMAdd(a->v, SMMul(direction, impulse * invA));
+    b->v = SMSub(b->v, SMMul(direction, impulse * invB));
 }
 
 - (void)applyGrip:(BOOL)left dt:(CGFloat)dt {
-    NSInteger handIndex = left ? PartLeftHand : PartRightHand;
     BOOL attached = left ? _leftAttached : _rightAttached;
     if (!attached) return;
-    BodyNode *hand = &_nodes[handIndex];
-    CGPoint anchor = [self anchorForHand:left];
-    CGPoint delta = SMSub(anchor, hand->p);
-    CGFloat distance = hypot(delta.x, delta.y);
-    CGFloat stretch = MAX(0, distance - 3.0);
-    CGPoint force = SMMul(delta, 390.0);
-    force = SMSub(force, SMMul(hand->v, 25.0));
-    hand->v = SMAdd(hand->v, SMMul(force, dt/hand->mass));
 
-    // Grip only slips after a sustained extreme pull or a sharp rotational jerk.
-    CGFloat stress = (distance > 22.0 ? 1.0 : 0.0) +
-                     (fabs(_rotationRate) > 4.2 ? 0.65 : 0.0) +
-                     (stretch > 16.0 ? 0.8 : 0.0);
-    if (left) {
-        _leftGrip = stress > 0 ? _leftGrip + dt*stress : MAX(0, _leftGrip-dt*2.0);
-        if (_leftGrip > 0.34) _leftAttached = NO;
-    } else {
-        _rightGrip = stress > 0 ? _rightGrip + dt*stress : MAX(0, _rightGrip-dt*2.0);
-        if (_rightGrip > 0.34) _rightAttached = NO;
+    CGFloat tiltLoad = hypot(_gravity.x, _gravity.y);
+    CGFloat accelerationLoad = hypot(_userAcceleration.x, _userAcceleration.y);
+    CGFloat stress = (tiltLoad > 0.82 ? 0.75 : 0.0) +
+                     (accelerationLoad > 2.2 ? 1.0 : 0.0) +
+                     (fabs(_rotationRate) > 5.0 ? 0.8 : 0.0);
+    CGFloat *grip = left ? &_leftGrip : &_rightGrip;
+    *grip = stress > 0.0 ? *grip + dt * stress : MAX(0.0, *grip - dt * 1.8);
+    if (*grip > 0.72) {
+        if (left) _leftAttached = NO;
+        else _rightAttached = NO;
     }
 }
 
@@ -236,22 +248,38 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     [self applyGrip:NO dt:dt];
 
     for (NSInteger i = 0; i < PartCount; i++) {
+        BOOL fixedLeftHand = (i == PartLeftHand && _leftAttached);
+        BOOL fixedRightHand = (i == PartRightHand && _rightAttached);
+        if (fixedLeftHand || fixedRightHand) continue;
         BodyNode *n = &_nodes[i];
         CGPoint a = g;
-        // A little extra drag on feet and head makes the body feel less rigid.
-        if (i == PartHead) a = SMAdd(a, CGPointMake(_rotationRate*18.0, 0));
+        if (i == PartHead) a = SMAdd(a, CGPointMake(_rotationRate * 10.0, 0));
         n->v = SMAdd(n->v, SMMul(a, dt));
-        n->v = SMMul(n->v, exp(-1.9*dt));
+        n->v = SMMul(n->v, exp(-2.25*dt));
         n->p = SMAdd(n->p, SMMul(n->v, dt));
     }
 
-    // Several constraint passes keep limbs connected without a heavy physics engine.
-    for (NSInteger pass = 0; pass < 4; pass++) {
-        for (NSInteger j = 0; j < linkCount; j++) [self applyLink:links[j] dt:dt*0.42];
-        if (_leftAttached) _nodes[PartLeftHand].p = SMAdd(_nodes[PartLeftHand].p,
-            SMMul(SMSub([self anchorForHand:YES], _nodes[PartLeftHand].p), 0.10));
-        if (_rightAttached) _nodes[PartRightHand].p = SMAdd(_nodes[PartRightHand].p,
-            SMMul(SMSub([self anchorForHand:NO], _nodes[PartRightHand].p), 0.10));
+    // Hands are hard attachment points while gripping; the rest of the body
+    // swings naturally beneath them.
+    if (_leftAttached) {
+        _nodes[PartLeftHand].p = [self anchorForHand:YES];
+        _nodes[PartLeftHand].v = CGPointZero;
+    }
+    if (_rightAttached) {
+        _nodes[PartRightHand].p = [self anchorForHand:NO];
+        _nodes[PartRightHand].v = CGPointZero;
+    }
+
+    for (NSInteger pass = 0; pass < 6; pass++) {
+        for (NSInteger j = 0; j < linkCount; j++) [self applyLink:links[j] dt:dt];
+        if (_leftAttached) {
+            _nodes[PartLeftHand].p = [self anchorForHand:YES];
+            _nodes[PartLeftHand].v = CGPointZero;
+        }
+        if (_rightAttached) {
+            _nodes[PartRightHand].p = [self anchorForHand:NO];
+            _nodes[PartRightHand].v = CGPointZero;
+        }
     }
 
     // Screen-edge collision: soft side bump and a floor that lets the fall finish.
@@ -268,7 +296,7 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
 
 - (void)step:(CADisplayLink *)link {
     CFTimeInterval now = CACurrentMediaTime();
-    CGFloat frame = (CGFloat)MIN(0.05, MAX(0.001, now-_lastFrame));
+    CGFloat frame = (CGFloat)MIN(0.033, MAX(0.001, now-_lastFrame));
     _lastFrame = now;
 
     if (_fallen) {
@@ -286,7 +314,7 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
         if (_graveShown && now >= _respawnAt) [self resetPerson];
     } else {
         // Fixed substeps prevent large jumps after a dropped frame.
-        NSInteger steps = 3;
+        NSInteger steps = 4;
         CGFloat dt = frame/steps;
         for (NSInteger i=0; i<steps; i++) [self simulate:dt];
     }
