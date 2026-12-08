@@ -364,9 +364,17 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGContextAddPath(ctx,torsoPath.CGPath);
     CGContextFillPath(ctx);
 
+    // He leans into the screen: head and face grow together while focusing.
+    CGFloat focusScale = 1.0 + MAX(0.0, _gazeY) * 0.30;
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx, head.x, head.y);
+    CGContextScaleCTM(ctx, focusScale, focusScale);
+    CGContextTranslateCTM(ctx, -head.x, -head.y);
+
     CGContextSetFillColorWithColor(ctx,skin.CGColor);
     CGContextFillEllipseInRect(ctx,CGRectMake(head.x-4.2,head.y-4.2,8.4,8.4));
-    // Tiny focused eyes: pupils sweep downward like he is reading the screen.
+
+    // Focused reading eyes with a gentle downward eye movement.
     CGContextSetFillColorWithColor(ctx,UIColor.whiteColor.CGColor);
     CGContextFillEllipseInRect(ctx,CGRectMake(head.x-2.05,head.y-1.15,1.65,1.45));
     CGContextFillEllipseInRect(ctx,CGRectMake(head.x+0.40,head.y-1.15,1.65,1.45));
@@ -375,19 +383,29 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGContextFillEllipseInRect(ctx,CGRectMake(head.x-1.43,pupilY,0.68,0.78));
     CGContextFillEllipseInRect(ctx,CGRectMake(head.x+1.02,pupilY,0.68,0.78));
 
-    // Slightly lowered brows give him a concentrated, curious expression.
-    CGContextSetStrokeColorWithColor(ctx,UIColor.blackColor.CGColor);
+    // Thin round glasses; the tiny bridge and temples keep them readable at this scale.
+    CGContextSetStrokeColorWithColor(ctx,[UIColor colorWithWhite:0.12 alpha:1].CGColor);
     CGContextSetLineWidth(ctx,0.42);
-    CGContextMoveToPoint(ctx,head.x-2.0,head.y-1.65);
-    CGContextAddLineToPoint(ctx,head.x-0.55,head.y-1.45);
-    CGContextMoveToPoint(ctx,head.x+0.55,head.y-1.45);
-    CGContextAddLineToPoint(ctx,head.x+2.0,head.y-1.65);
+    CGContextStrokeEllipseInRect(ctx,CGRectMake(head.x-2.35,head.y-1.55,2.25,2.05));
+    CGContextStrokeEllipseInRect(ctx,CGRectMake(head.x+0.10,head.y-1.55,2.25,2.05));
+    CGContextMoveToPoint(ctx,head.x-0.10,head.y-0.72);
+    CGContextAddLineToPoint(ctx,head.x+0.10,head.y-0.72);
+    CGContextMoveToPoint(ctx,head.x-2.35,head.y-0.75);
+    CGContextAddLineToPoint(ctx,head.x-2.75,head.y-0.95);
+    CGContextMoveToPoint(ctx,head.x+2.35,head.y-0.75);
+    CGContextAddLineToPoint(ctx,head.x+2.75,head.y-0.95);
     CGContextStrokePath(ctx);
 
+    // Slightly lowered brows and a tiny mouth make him look concentrated.
     CGContextSetLineWidth(ctx,0.38);
+    CGContextMoveToPoint(ctx,head.x-2.0,head.y-1.95);
+    CGContextAddLineToPoint(ctx,head.x-0.55,head.y-1.72);
+    CGContextMoveToPoint(ctx,head.x+0.55,head.y-1.72);
+    CGContextAddLineToPoint(ctx,head.x+2.0,head.y-1.95);
     CGContextMoveToPoint(ctx,head.x-0.65,head.y+1.75);
     CGContextAddQuadCurveToPoint(ctx,head.x,head.y+2.0,head.x+0.65,head.y+1.75);
     CGContextStrokePath(ctx);
+    CGContextRestoreGState(ctx);
 
     // Hands gripping the lower corners of the Dynamic Island.
     CGContextSetFillColorWithColor(ctx,skin.CGColor);
