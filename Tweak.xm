@@ -58,6 +58,8 @@ typedef struct {
             _parts[i].anchor = anchors[i];
             _parts[i].radius = radii[i];
             _parts[i].kind = i;
+            _parts[i].position = CGPointMake(CGRectGetMidX(frame) + anchors[i].x,
+                                              58.0 + anchors[i].y);
         }
         _phase = 0; // emerge and drop
         _phaseStarted = CACurrentMediaTime();
