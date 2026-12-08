@@ -24,7 +24,7 @@ typedef struct {
     CGFloat damping;
 } BodyLink;
 
-static inline CGFloat SMClamp(CGFloat v, CGFloat lo, CGFloat hi) {
+static const CGFloat kPersonScale = 0.42; // Tiny character sized for the Dynamic Island.\n\nstatic inline CGFloat SMClamp(CGFloat v, CGFloat lo, CGFloat hi) {
     return MIN(hi, MAX(lo, v));
 }
 static inline CGFloat SMDistance(CGPoint a, CGPoint b) {
@@ -97,7 +97,7 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
 }
 
 - (CGPoint)anchorForHand:(BOOL)left {
-    CGFloat x = CGRectGetMidX(self.bounds) + (left ? -31.0 : 31.0);
+    CGFloat x = CGRectGetMidX(self.bounds) + (left ? -15.0 : 15.0);
     return CGPointMake(x, _anchorY + 5.0);
 }
 
@@ -105,23 +105,23 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     _anchorY = MAX(31.0, self.safeAreaInsets.top * 0.62);
     CGFloat cx = CGRectGetMidX(self.bounds);
     CGPoint start[PartCount] = {
-        {cx, _anchorY + 39},       // head
-        {cx, _anchorY + 72},       // chest
-        {cx, _anchorY + 108},      // pelvis
-        {cx - 23, _anchorY + 69}, // left elbow
-        {cx + 23, _anchorY + 69}, // right elbow
+        {cx, _anchorY + 16.4},       // head
+        {cx, _anchorY + 30.2},       // chest
+        {cx, _anchorY + 45.4},      // pelvis
+        {cx - 9.7, _anchorY + 29.0}, // left elbow
+        {cx + 9.7, _anchorY + 29.0}, // right elbow
         [self anchorForHand:YES],  // left hand
         [self anchorForHand:NO],   // right hand
-        {cx - 12, _anchorY + 139},// left knee
-        {cx + 12, _anchorY + 139},// right knee
-        {cx - 18, _anchorY + 170},// left foot
-        {cx + 18, _anchorY + 170} // right foot
+        {cx - 5.0, _anchorY + 58.4},// left knee
+        {cx + 5.0, _anchorY + 58.4},// right knee
+        {cx - 7.6, _anchorY + 71.4},// left foot
+        {cx + 7.6, _anchorY + 71.4} // right foot
     };
     for (NSInteger i = 0; i < PartCount; i++) {
         _nodes[i].p = start[i];
         _nodes[i].v = CGPointZero;
         _nodes[i].mass = (i == PartHead ? 0.75 : (i == PartChest || i == PartPelvis ? 1.5 : 0.65));
-        _nodes[i].radius = (i == PartHead ? 10.5 : 4.0);
+        _nodes[i].radius = (i == PartHead ? 4.4 : 1.7);
     }
     _leftAttached = YES;
     _rightAttached = YES;
@@ -191,15 +191,15 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGPoint anchor = [self anchorForHand:left];
     CGPoint delta = SMSub(anchor, hand->p);
     CGFloat distance = hypot(delta.x, delta.y);
-    CGFloat stretch = MAX(0, distance - 7.0);
+    CGFloat stretch = MAX(0, distance - 3.0);
     CGPoint force = SMMul(delta, 390.0);
     force = SMSub(force, SMMul(hand->v, 25.0));
     hand->v = SMAdd(hand->v, SMMul(force, dt/hand->mass));
 
     // Grip only slips after a sustained extreme pull or a sharp rotational jerk.
-    CGFloat stress = (distance > 53.0 ? 1.0 : 0.0) +
+    CGFloat stress = (distance > 22.0 ? 1.0 : 0.0) +
                      (fabs(_rotationRate) > 4.2 ? 0.65 : 0.0) +
-                     (stretch > 38.0 ? 0.8 : 0.0);
+                     (stretch > 16.0 ? 0.8 : 0.0);
     if (left) {
         _leftGrip = stress > 0 ? _leftGrip + dt*stress : MAX(0, _leftGrip-dt*2.0);
         if (_leftGrip > 0.34) _leftAttached = NO;
@@ -221,18 +221,18 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
 - (void)simulate:(CGFloat)dt {
     CGPoint g = [self acceleration];
     BodyLink links[] = {
-        {PartHead,PartChest,29,270,18},
-        {PartChest,PartPelvis,34,250,20},
-        {PartChest,PartLeftElbow,23,210,15},
-        {PartChest,PartRightElbow,23,210,15},
-        {PartLeftElbow,PartLeftHand,26,250,18},
-        {PartRightElbow,PartRightHand,26,250,18},
-        {PartPelvis,PartLeftKnee,31,190,14},
-        {PartPelvis,PartRightKnee,31,190,14},
-        {PartLeftKnee,PartLeftFoot,28,220,16},
-        {PartRightKnee,PartRightFoot,28,220,16},
-        {PartLeftElbow,PartRightElbow,43,65,8},
-        {PartLeftKnee,PartRightKnee,24,55,7}
+        {PartHead,PartChest,12.18,270,18},
+        {PartChest,PartPelvis,14.28,250,20},
+        {PartChest,PartLeftElbow,9.66,210,15},
+        {PartChest,PartRightElbow,9.66,210,15},
+        {PartLeftElbow,PartLeftHand,10.92,250,18},
+        {PartRightElbow,PartRightHand,10.92,250,18},
+        {PartPelvis,PartLeftKnee,13.02,190,14},
+        {PartPelvis,PartRightKnee,13.02,190,14},
+        {PartLeftKnee,PartLeftFoot,11.76,220,16},
+        {PartRightKnee,PartRightFoot,11.76,220,16},
+        {PartLeftElbow,PartRightElbow,18.06,65,8},
+        {PartLeftKnee,PartRightKnee,10.08,55,7}
     };
     NSInteger linkCount = sizeof(links)/sizeof(links[0]);
 
@@ -317,39 +317,39 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     UIColor *pants=[UIColor colorWithRed:0.17 green:0.20 blue:0.27 alpha:1];
 
     // Arms first so the hoodie naturally covers their shoulder joints.
-    [self drawLimbFrom:CGPointMake(chest.x-10,chest.y-5) to:le width:7 color:hoodie context:ctx];
-    [self drawLimbFrom:le to:lh width:5.5 color:skin context:ctx];
-    [self drawLimbFrom:CGPointMake(chest.x+10,chest.y-5) to:re width:7 color:hoodie context:ctx];
+    [self drawLimbFrom:CGPointMake(chest.x-4.2,chest.y-2.1) to:le width:2.9 color:hoodie context:ctx];
+    [self drawLimbFrom:le to:lh width:2.3 color:skin context:ctx];
+    [self drawLimbFrom:CGPointMake(chest.x+4.2,chest.y-2.1) to:re width:7 color:hoodie context:ctx];
     [self drawLimbFrom:re to:rh width:5.5 color:skin context:ctx];
 
-    [self drawLimbFrom:pelvis to:lk width:9 color:pants context:ctx];
-    [self drawLimbFrom:lk to:lf width:7 color:pants context:ctx];
+    [self drawLimbFrom:pelvis to:lk width:3.8 color:pants context:ctx];
+    [self drawLimbFrom:lk to:lf width:2.9 color:pants context:ctx];
     [self drawLimbFrom:pelvis to:rk width:9 color:pants context:ctx];
     [self drawLimbFrom:rk to:rf width:7 color:pants context:ctx];
 
-    CGRect torso=CGRectMake(chest.x-13, chest.y-8, 26, MAX(22,pelvis.y-chest.y+13));
+    CGRect torso=CGRectMake(chest.x-5.5, chest.y-3.4, 11, MAX(9,pelvis.y-chest.y+5.5));
     CGContextSetFillColorWithColor(ctx,hoodie.CGColor);
-    UIBezierPath *torsoPath=[UIBezierPath bezierPathWithRoundedRect:torso cornerRadius:9];
+    UIBezierPath *torsoPath=[UIBezierPath bezierPathWithRoundedRect:torso cornerRadius:3.8];
     CGContextAddPath(ctx,torsoPath.CGPath);
     CGContextFillPath(ctx);
 
     CGContextSetFillColorWithColor(ctx,skin.CGColor);
-    CGContextFillEllipseInRect(ctx,CGRectMake(head.x-10,head.y-10,20,20));
+    CGContextFillEllipseInRect(ctx,CGRectMake(head.x-4.2,head.y-4.2,8.4,8.4));
     CGContextSetFillColorWithColor(ctx,UIColor.blackColor.CGColor);
-    CGContextFillEllipseInRect(ctx,CGRectMake(head.x-4.2,head.y-1,2.0,2.0));
-    CGContextFillEllipseInRect(ctx,CGRectMake(head.x+2.2,head.y-1,2.0,2.0));
+    CGContextFillEllipseInRect(ctx,CGRectMake(head.x-1.8,head.y-0.4,0.8,0.8));
+    CGContextFillEllipseInRect(ctx,CGRectMake(head.x+0.9,head.y-0.4,0.8,0.8));
     CGContextSetStrokeColorWithColor(ctx,UIColor.blackColor.CGColor);
-    CGContextSetLineWidth(ctx,0.9);
-    CGContextMoveToPoint(ctx,head.x-2,head.y+4);
-    CGContextAddQuadCurveToPoint(ctx,head.x,head.y+6,head.x+2,head.y+4);
+    CGContextSetLineWidth(ctx,0.38);
+    CGContextMoveToPoint(ctx,head.x-0.8,head.y+1.7);
+    CGContextAddQuadCurveToPoint(ctx,head.x,head.y+2.5,head.x+0.8,head.y+1.7);
     CGContextStrokePath(ctx);
 
     // Hands gripping the lower corners of the Dynamic Island.
     CGContextSetFillColorWithColor(ctx,skin.CGColor);
-    CGContextFillEllipseInRect(ctx,CGRectMake(lh.x-4,lh.y-4,8,8));
-    CGContextFillEllipseInRect(ctx,CGRectMake(rh.x-4,rh.y-4,8,8));
-    [self drawLimbFrom:CGPointMake(lf.x-4,lf.y+2) to:CGPointMake(lf.x+7,lf.y+2) width:4 color:pants context:ctx];
-    [self drawLimbFrom:CGPointMake(rf.x-7,rf.y+2) to:CGPointMake(rf.x+4,rf.y+2) width:4 color:pants context:ctx];
+    CGContextFillEllipseInRect(ctx,CGRectMake(lh.x-1.7,lh.y-1.7,3.4,3.4));
+    CGContextFillEllipseInRect(ctx,CGRectMake(rh.x-1.7,rh.y-1.7,3.4,3.4));
+    [self drawLimbFrom:CGPointMake(lf.x-1.7,lf.y+0.8) to:CGPointMake(lf.x+2.9,lf.y+0.8) width:1.7 color:pants context:ctx];
+    [self drawLimbFrom:CGPointMake(rf.x-2.9,rf.y+0.8) to:CGPointMake(rf.x+1.7,rf.y+0.8) width:4 color:pants context:ctx];
 }
 
 - (void)drawGrave:(CGContextRef)ctx {
