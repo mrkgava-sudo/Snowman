@@ -24,7 +24,9 @@ typedef struct {
     CGFloat damping;
 } BodyLink;
 
-static const CGFloat kPersonScale = 0.42; // Tiny character sized for the Dynamic Island.\n\nstatic inline CGFloat SMClamp(CGFloat v, CGFloat lo, CGFloat hi) {
+static const CGFloat kPersonScale = 0.42; // Tiny character sized for the Dynamic Island.
+
+static inline CGFloat SMClamp(CGFloat v, CGFloat lo, CGFloat hi) {
     return MIN(hi, MAX(lo, v));
 }
 static inline CGFloat SMDistance(CGPoint a, CGPoint b) {
