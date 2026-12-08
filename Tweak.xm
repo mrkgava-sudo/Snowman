@@ -59,6 +59,7 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGFloat _screenWidth;
     CGFloat _screenHeight;
     CGFloat _gazeY;
+    CGFloat _focusAmount;
 }
 - (void)start;
 @end
@@ -218,6 +219,32 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     }
 }
 
+- (void)stabilizeSpine {
+    // Keep the head above the chest and the pelvis below it. Distance-only
+    // links can otherwise fold the torso back on itself under sensor forces.
+    BodyNode *head = &_nodes[PartHead];
+    BodyNode *chest = &_nodes[PartChest];
+    BodyNode *pelvis = &_nodes[PartPelvis];
+
+    CGFloat headDX = SMClamp(head->p.x - chest->p.x, -6.0, 6.0);
+    CGFloat headDY = sqrt(MAX(0.0, 12.18*12.18 - headDX*headDX));
+    CGPoint wantedHead = CGPointMake(chest->p.x + headDX, chest->p.y - headDY);
+    head->p = SMAdd(SMMul(head->p, 0.18), SMMul(wantedHead, 0.82));
+    if (head->p.y >= chest->p.y - 6.0) {
+        head->p.y = chest->p.y - 6.0;
+        head->v.y = MIN(head->v.y, chest->v.y);
+    }
+
+    CGFloat pelvisDX = SMClamp(pelvis->p.x - chest->p.x, -7.0, 7.0);
+    CGFloat pelvisDY = sqrt(MAX(0.0, 14.28*14.28 - pelvisDX*pelvisDX));
+    CGPoint wantedPelvis = CGPointMake(chest->p.x + pelvisDX, chest->p.y + pelvisDY);
+    pelvis->p = SMAdd(SMMul(pelvis->p, 0.18), SMMul(wantedPelvis, 0.82));
+    if (pelvis->p.y <= chest->p.y + 7.0) {
+        pelvis->p.y = chest->p.y + 7.0;
+        pelvis->v.y = MAX(pelvis->v.y, chest->v.y);
+    }
+}
+
 - (void)beginFall {
     if (_fallen) return;
     _fallen = YES;
@@ -281,6 +308,7 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
             _nodes[PartRightHand].p = [self anchorForHand:NO];
             _nodes[PartRightHand].v = CGPointZero;
         }
+        [self stabilizeSpine];
     }
 
     // Screen-edge collision: soft side bump and a floor that lets the fall finish.
@@ -305,6 +333,7 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGFloat gazeProgress = gazePhase < 1.85 ? gazePhase / 1.85 : 0.0;
     gazeProgress = gazeProgress * gazeProgress * (3.0 - 2.0 * gazeProgress);
     _gazeY = -0.12 + gazeProgress * 0.78;
+    _focusAmount = gazeProgress;
 
     if (_fallen) {
         _fallRotation += frame*2.8;
@@ -365,7 +394,7 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGContextFillPath(ctx);
 
     // He leans into the screen: head and face grow together while focusing.
-    CGFloat focusScale = 1.0 + MAX(0.0, _gazeY) * 0.30;
+    CGFloat focusScale = 1.0 + _focusAmount * 0.55;
     CGContextSaveGState(ctx);
     CGContextTranslateCTM(ctx, head.x, head.y);
     CGContextScaleCTM(ctx, focusScale, focusScale);
