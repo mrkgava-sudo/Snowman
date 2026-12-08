@@ -58,6 +58,7 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     NSInteger _deaths;
     CGFloat _screenWidth;
     CGFloat _screenHeight;
+    CGFloat _gazeY;
 }
 - (void)start;
 @end
@@ -299,6 +300,12 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGFloat frame = (CGFloat)MIN(0.033, MAX(0.001, now-_lastFrame));
     _lastFrame = now;
 
+    // Read from the top of the display toward the bottom, then glance back up.
+    CGFloat gazePhase = fmod(now, 2.4);
+    CGFloat gazeProgress = gazePhase < 1.85 ? gazePhase / 1.85 : 0.0;
+    gazeProgress = gazeProgress * gazeProgress * (3.0 - 2.0 * gazeProgress);
+    _gazeY = -0.12 + gazeProgress * 0.78;
+
     if (_fallen) {
         _fallRotation += frame*2.8;
         if (_nodes[PartPelvis].p.y < _screenHeight+100) {
@@ -359,13 +366,27 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
 
     CGContextSetFillColorWithColor(ctx,skin.CGColor);
     CGContextFillEllipseInRect(ctx,CGRectMake(head.x-4.2,head.y-4.2,8.4,8.4));
+    // Tiny focused eyes: pupils sweep downward like he is reading the screen.
+    CGContextSetFillColorWithColor(ctx,UIColor.whiteColor.CGColor);
+    CGContextFillEllipseInRect(ctx,CGRectMake(head.x-2.05,head.y-1.15,1.65,1.45));
+    CGContextFillEllipseInRect(ctx,CGRectMake(head.x+0.40,head.y-1.15,1.65,1.45));
     CGContextSetFillColorWithColor(ctx,UIColor.blackColor.CGColor);
-    CGContextFillEllipseInRect(ctx,CGRectMake(head.x-1.8,head.y-0.4,0.8,0.8));
-    CGContextFillEllipseInRect(ctx,CGRectMake(head.x+0.9,head.y-0.4,0.8,0.8));
+    CGFloat pupilY = head.y - 0.62 + _gazeY;
+    CGContextFillEllipseInRect(ctx,CGRectMake(head.x-1.43,pupilY,0.68,0.78));
+    CGContextFillEllipseInRect(ctx,CGRectMake(head.x+1.02,pupilY,0.68,0.78));
+
+    // Slightly lowered brows give him a concentrated, curious expression.
     CGContextSetStrokeColorWithColor(ctx,UIColor.blackColor.CGColor);
+    CGContextSetLineWidth(ctx,0.42);
+    CGContextMoveToPoint(ctx,head.x-2.0,head.y-1.65);
+    CGContextAddLineToPoint(ctx,head.x-0.55,head.y-1.45);
+    CGContextMoveToPoint(ctx,head.x+0.55,head.y-1.45);
+    CGContextAddLineToPoint(ctx,head.x+2.0,head.y-1.65);
+    CGContextStrokePath(ctx);
+
     CGContextSetLineWidth(ctx,0.38);
-    CGContextMoveToPoint(ctx,head.x-0.8,head.y+1.7);
-    CGContextAddQuadCurveToPoint(ctx,head.x,head.y+2.5,head.x+0.8,head.y+1.7);
+    CGContextMoveToPoint(ctx,head.x-0.65,head.y+1.75);
+    CGContextAddQuadCurveToPoint(ctx,head.x,head.y+2.0,head.x+0.65,head.y+1.75);
     CGContextStrokePath(ctx);
 
     // Hands gripping the lower corners of the Dynamic Island.
