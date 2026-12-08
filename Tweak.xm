@@ -329,7 +329,8 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
 
     CGRect torso=CGRectMake(chest.x-13, chest.y-8, 26, MAX(22,pelvis.y-chest.y+13));
     CGContextSetFillColorWithColor(ctx,hoodie.CGColor);
-    CGContextAddPath(ctx,CGPathCreateWithRoundedRect(torso,9,9,NULL));
+    UIBezierPath *torsoPath=[UIBezierPath bezierPathWithRoundedRect:torso cornerRadius:9];
+    CGContextAddPath(ctx,torsoPath.CGPath);
     CGContextFillPath(ctx);
 
     CGContextSetFillColorWithColor(ctx,skin.CGColor);
@@ -355,7 +356,8 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGFloat cx=CGRectGetMidX(self.bounds), y=_screenHeight-74;
     CGRect stone=CGRectMake(cx-17,y-28,34,39);
     CGContextSetFillColorWithColor(ctx,[UIColor colorWithWhite:0.57 alpha:1].CGColor);
-    CGContextAddPath(ctx,CGPathCreateWithRoundedRect(stone,15,15,NULL));
+    UIBezierPath *stonePath=[UIBezierPath bezierPathWithRoundedRect:stone cornerRadius:15];
+    CGContextAddPath(ctx,stonePath.CGPath);
     CGContextFillPath(ctx);
     CGContextSetFillColorWithColor(ctx,[UIColor colorWithWhite:0.22 alpha:1].CGColor);
     NSDictionary *attrs=@{NSFontAttributeName:[UIFont boldSystemFontOfSize:15],
