@@ -1,0 +1,9 @@
+Package: com.soroka.snowman
+Name: Snowman
+Version: 0.1.0
+Architecture: iphoneos-arm
+Description: A tiny snowman with tilt-driven physics and piece-by-piece reassembly.
+Maintainer: mrkgava-sudo
+Author: mrkgava-sudo
+Section: Tweaks
+Depends: mobilesubstrate
