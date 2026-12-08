@@ -319,13 +319,13 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     // Arms first so the hoodie naturally covers their shoulder joints.
     [self drawLimbFrom:CGPointMake(chest.x-4.2,chest.y-2.1) to:le width:2.9 color:hoodie context:ctx];
     [self drawLimbFrom:le to:lh width:2.3 color:skin context:ctx];
-    [self drawLimbFrom:CGPointMake(chest.x+4.2,chest.y-2.1) to:re width:7 color:hoodie context:ctx];
-    [self drawLimbFrom:re to:rh width:5.5 color:skin context:ctx];
+    [self drawLimbFrom:CGPointMake(chest.x+4.2,chest.y-2.1) to:re width:2.9 color:hoodie context:ctx];
+    [self drawLimbFrom:re to:rh width:2.3 color:skin context:ctx];
 
     [self drawLimbFrom:pelvis to:lk width:3.8 color:pants context:ctx];
     [self drawLimbFrom:lk to:lf width:2.9 color:pants context:ctx];
-    [self drawLimbFrom:pelvis to:rk width:9 color:pants context:ctx];
-    [self drawLimbFrom:rk to:rf width:7 color:pants context:ctx];
+    [self drawLimbFrom:pelvis to:rk width:3.8 color:pants context:ctx];
+    [self drawLimbFrom:rk to:rf width:2.9 color:pants context:ctx];
 
     CGRect torso=CGRectMake(chest.x-5.5, chest.y-3.4, 11, MAX(9,pelvis.y-chest.y+5.5));
     CGContextSetFillColorWithColor(ctx,hoodie.CGColor);
@@ -349,7 +349,7 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     CGContextFillEllipseInRect(ctx,CGRectMake(lh.x-1.7,lh.y-1.7,3.4,3.4));
     CGContextFillEllipseInRect(ctx,CGRectMake(rh.x-1.7,rh.y-1.7,3.4,3.4));
     [self drawLimbFrom:CGPointMake(lf.x-1.7,lf.y+0.8) to:CGPointMake(lf.x+2.9,lf.y+0.8) width:1.7 color:pants context:ctx];
-    [self drawLimbFrom:CGPointMake(rf.x-2.9,rf.y+0.8) to:CGPointMake(rf.x+1.7,rf.y+0.8) width:4 color:pants context:ctx];
+    [self drawLimbFrom:CGPointMake(rf.x-2.9,rf.y+0.8) to:CGPointMake(rf.x+1.7,rf.y+0.8) width:1.7 color:pants context:ctx];
 }
 
 - (void)drawGrave:(CGContextRef)ctx {
