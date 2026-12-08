@@ -15,9 +15,7 @@ jobs:
       - name: Install build dependencies
         run: |
           brew install ldid dpkg
-          echo "PATH=$PATH"
           command -v ldid
-          ldid -h >/dev/null 2>&1 || true
           command -v dpkg-deb
 
       - name: Install Theos
@@ -32,10 +30,35 @@ jobs:
 
       - name: Verify package
         run: |
-          test -n "$(find packages -maxdepth 1 -name '*.deb' -print -quit)"
-          dpkg-deb --info packages/*.deb
+          DEB="$(find packages -maxdepth 1 -name '*.deb' -print -quit)"
+          test -n "$DEB"
+          dpkg-deb --info "$DEB"
 
-      - name: Upload deb
+      - name: Prepare eSign injection files
+        run: |
+          set -e
+          DEB="$(find packages -maxdepth 1 -name '*.deb' -print -quit)"
+          mkdir -p injection
+          dpkg-deb -x "$DEB" extracted
+          DYLIB="$(find extracted -type f -name 'Snowman.dylib' -print -quit)"
+          PLIST="$(find extracted -type f -name 'Snowman.plist' -print -quit)"
+          test -n "$DYLIB"
+          test -n "$PLIST"
+          cp "$DYLIB" injection/Snowman.dylib
+          cp "$PLIST" injection/Snowman.plist
+          file injection/Snowman.dylib
+          ls -lh injection/
+
+      - name: Upload eSign injection files
+        uses: actions/upload-artifact@v4
+        with:
+          name: Snowman-eSign
+          path: |
+            injection/Snowman.dylib
+            injection/Snowman.plist
+          if-no-files-found: error
+
+      - name: Upload Debian package
         uses: actions/upload-artifact@v4
         with:
           name: Snowman-deb
