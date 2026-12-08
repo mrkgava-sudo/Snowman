@@ -105,8 +105,8 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
         {cx, _anchorY + 16.4},       // head
         {cx, _anchorY + 30.2},       // chest
         {cx, _anchorY + 45.4},      // pelvis
-        {cx - 9.7, _anchorY + 29.0}, // left elbow
-        {cx + 9.7, _anchorY + 29.0}, // right elbow
+        {cx - 9.7, _anchorY + 15.5}, // left elbow
+        {cx + 9.7, _anchorY + 15.5}, // right elbow
         [self anchorForHand:YES],  // left hand
         [self anchorForHand:NO],   // right hand
         {cx - 5.0, _anchorY + 58.4},// left knee
@@ -219,10 +219,10 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
     BodyLink links[] = {
         {PartHead,PartChest,12.18,270,18},
         {PartChest,PartPelvis,14.28,250,20},
-        {PartChest,PartLeftElbow,9.66,210,15},
-        {PartChest,PartRightElbow,9.66,210,15},
-        {PartLeftElbow,PartLeftHand,10.92,250,18},
-        {PartRightElbow,PartRightHand,10.92,250,18},
+        {PartChest,PartLeftElbow,14.7,210,15},
+        {PartChest,PartRightElbow,14.7,210,15},
+        {PartLeftElbow,PartLeftHand,12.2,250,18},
+        {PartRightElbow,PartRightHand,12.2,250,18},
         {PartPelvis,PartLeftKnee,13.02,190,14},
         {PartPelvis,PartRightKnee,13.02,190,14},
         {PartLeftKnee,PartLeftFoot,11.76,220,16},
