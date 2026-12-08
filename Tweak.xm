@@ -21,8 +21,9 @@ typedef struct {
     CGFloat _tiltX;
     CGFloat _tiltY;
     CGFloat _rootX;
+    CGFloat _rootY;
     CGFloat _rootVelocity;
-    CGFloat _groundY;
+    CGFloat _rootVelocityY;
 }
 - (void)start;
 @end
@@ -48,7 +49,7 @@ typedef struct {
         _motion = [CMMotionManager new];
         _motion.deviceMotionUpdateInterval = 1.0 / 30.0;
 
-        // Local coordinates are relative to the snowman's feet.
+        // Compact local model: the complete character is drawn at 34% scale.
         const CGPoint anchors[8] = {
             {0, -22}, {0, -61}, {0, -94}, {-32, -63},
             {32, -63}, {14, -94}, {0, -119}, {0, -83}
@@ -58,11 +59,8 @@ typedef struct {
             _parts[i].anchor = anchors[i];
             _parts[i].radius = radii[i];
             _parts[i].kind = i;
-            _parts[i].position = CGPointMake(CGRectGetMidX(frame) + anchors[i].x,
-                                              58.0 + anchors[i].y);
+            _parts[i].position = anchors[i];
         }
-        _phase = 0; // emerge and drop
-        _phaseStarted = CACurrentMediaTime();
     }
     return self;
 }
@@ -87,124 +85,28 @@ typedef struct {
     [_motion stopDeviceMotionUpdates];
 }
 
-- (CGPoint)targetForPart:(NSInteger)i {
-    return CGPointMake(CGRectGetMidX(self.bounds) + _rootX + _parts[i].anchor.x,
-                       _groundY + _parts[i].anchor.y);
-}
-
 - (void)step:(CADisplayLink *)link {
     CFTimeInterval now = CACurrentMediaTime();
-    CGFloat dt = (CGFloat)MIN(0.04, MAX(0.001, now - _lastFrame));
+    CGFloat dt = (CGFloat)MIN(0.033, MAX(0.001, now - _lastFrame));
     _lastFrame = now;
     if (CGRectIsEmpty(self.bounds)) return;
 
-    _groundY = CGRectGetHeight(self.bounds) - 155.0;
-    CFTimeInterval elapsed = now - _phaseStarted;
+    // X is the phone's left/right tilt; Z tracks forward/back tilt.
+    // Spring motion gives the little character a quick launch and soft return.
+    CGFloat targetX = MIN(86.0, MAX(-86.0, _tiltX * 112.0));
+    CGFloat targetY = MIN(150.0, MAX(-150.0, -_tiltY * 205.0));
 
-    if (_phase == 0) {
-        // The assembled character drops out from the top-center cutout.
-        for (NSInteger i = 0; i < 8; i++) {
-            CGPoint target = [self targetForPart:i];
-            if (elapsed < 0.08) {
-                _parts[i].position = CGPointMake(CGRectGetMidX(self.bounds) + _parts[i].anchor.x,
-                                                  58 + _parts[i].anchor.y);
-            }
-            CGFloat dy = target.y - _parts[i].position.y;
-            _parts[i].velocity.y += 1550.0 * dt;
-            _parts[i].position.y += _parts[i].velocity.y * dt;
-            if (_parts[i].position.y >= target.y) {
-                _parts[i].position.y = target.y;
-                _parts[i].velocity.y = 0;
-            }
-            _parts[i].position.x = target.x;
-            (void)dy;
-        }
-        if (elapsed > 1.25) {
-            _phase = 1;
-            _phaseStarted = now;
-        }
-    } else if (_phase == 1) {
-        // While assembled, the whole snowman slides with device tilt.
-        _rootVelocity += _tiltX * 720.0 * dt;
-        _rootVelocity *= powf(0.12f, dt);
-        _rootX += _rootVelocity * dt;
-        CGFloat limit = CGRectGetWidth(self.bounds) * 0.5 - 45.0;
-        _rootX = MIN(limit, MAX(-limit, _rootX));
-        for (NSInteger i = 0; i < 8; i++) _parts[i].position = [self targetForPart:i];
+    _rootVelocity += (targetX - _rootX) * 25.0 * dt;
+    _rootVelocity *= expf(-7.2f * dt);
+    _rootX += _rootVelocity * dt;
 
-        if (fabs(_tiltX) > 0.57 && elapsed > 0.8) {
-            _phase = 2;
-            _phaseStarted = now;
-            for (NSInteger i = 0; i < 8; i++) {
-                _parts[i].velocity = CGPointMake(_tiltX * (110 + i * 13),
-                                                  -90 - (i % 3) * 35);
-            }
-        }
-    } else if (_phase == 2) {
-        // Every piece has its own velocity and collides with screen edges.
-        for (NSInteger i = 0; i < 8; i++) {
-            SnowPart *part = &_parts[i];
-            part->velocity.x += _tiltX * 980.0 * dt;
-            part->velocity.y += 520.0 * dt;
-            part->velocity.x *= powf(0.985f, dt * 60.0f);
-            part->position.x += part->velocity.x * dt;
-            part->position.y += part->velocity.y * dt;
+    _rootVelocityY += (targetY - _rootY) * 22.0 * dt;
+    _rootVelocityY *= expf(-6.2f * dt);
+    _rootY += _rootVelocityY * dt;
 
-            CGFloat floorY = _groundY + part->anchor.y;
-            if (part->position.y > floorY + 10) {
-                part->position.y = floorY + 10;
-                part->velocity.y *= -0.28;
-                part->velocity.x *= 0.78;
-                if (fabs(part->velocity.y) < 24) part->velocity.y = 0;
-            }
-            CGFloat edge = part->radius + 2;
-            if (part->position.x < edge) {
-                part->position.x = edge;
-                part->velocity.x = fabs(part->velocity.x) * 0.45;
-            } else if (part->position.x > CGRectGetWidth(self.bounds) - edge) {
-                part->position.x = CGRectGetWidth(self.bounds) - edge;
-                part->velocity.x = -fabs(part->velocity.x) * 0.45;
-            }
-        }
-        if (elapsed > 3.2) {
-            _phase = 3;
-            _phaseStarted = now;
-        }
-    } else if (_phase == 3) {
-        // Pieces fly home one after another instead of snapping together.
-        CGFloat duration = 1.65;
-        for (NSInteger i = 0; i < 8; i++) {
-            CGFloat delay = i * 0.16;
-            CGFloat progress = MIN(1.0, MAX(0.0, (elapsed - delay) / duration));
-            progress = progress * progress * (3.0 - 2.0 * progress);
-            CGPoint target = [self targetForPart:i];
-            _parts[i].position.x += (target.x - _parts[i].position.x) * (0.045 + progress * 0.20);
-            _parts[i].position.y += (target.y - _parts[i].position.y) * (0.045 + progress * 0.20);
-        }
-        if (elapsed > 3.0) {
-            _phase = 4;
-            _phaseStarted = now;
-        }
-    } else if (_phase == 4) {
-        // Small pause, then the snowman returns to the Dynamic Island.
-        CGFloat progress = MIN(1.0, elapsed / 1.15);
-        CGFloat eased = progress * progress * (3.0 - 2.0 * progress);
-        CGFloat startY = CGRectGetHeight(self.bounds) - 155.0;
-        CGFloat topY = 62.0;
-        for (NSInteger i = 0; i < 8; i++) {
-            CGPoint target = [self targetForPart:i];
-            _parts[i].position.x = target.x;
-            _parts[i].position.y = (startY + _parts[i].anchor.y) +
-                ((topY + _parts[i].anchor.y) - (startY + _parts[i].anchor.y)) * eased;
-        }
-        if (elapsed > 1.35) {
-            _phase = 0;
-            _phaseStarted = now;
-            _rootX = 0;
-            _rootVelocity = 0;
-            for (NSInteger i = 0; i < 8; i++) _parts[i].velocity = CGPointZero;
-        }
-    }
+    _rootX = MIN(92.0, MAX(-92.0, _rootX));
+    _rootY = MIN(165.0, MAX(-165.0, _rootY));
+
     [self setNeedsDisplay];
 }
 
@@ -268,7 +170,18 @@ typedef struct {
 - (void)drawRect:(CGRect)rect {
     CGContextRef ctx = UIGraphicsGetCurrentContext();
     if (!ctx) return;
-    for (NSInteger i = 0; i < 8; i++) [self drawPart:_parts[i] context:ctx];
+
+    // Keep the snowman centered on Dynamic Island, not at screen center vertically.
+    CGContextSaveGState(ctx);
+    CGContextTranslateCTM(ctx, CGRectGetMidX(self.bounds) + _rootX, 73.0 + _rootY);
+    CGContextScaleCTM(ctx, 0.34, 0.34);
+
+    for (NSInteger i = 0; i < 8; i++) {
+        SnowPart part = _parts[i];
+        part.position = part.anchor;
+        [self drawPart:part context:ctx];
+    }
+    CGContextRestoreGState(ctx);
 }
 @end
 
