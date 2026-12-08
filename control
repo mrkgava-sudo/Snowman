@@ -1,8 +1,8 @@
 Package: com.soroka.snowman
 Name: Snowman
-Version: 0.1.0
+Version: 0.2.0
 Architecture: iphoneos-arm
-Description: A tiny snowman with tilt-driven physics and piece-by-piece reassembly.
+Description: A tiny gravity-driven climber hanging from the Dynamic Island.
 Maintainer: mrkgava-sudo
 Author: mrkgava-sudo
 Section: Tweaks
