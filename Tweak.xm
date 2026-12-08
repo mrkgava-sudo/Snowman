@@ -276,21 +276,50 @@ static SnowmanWindow *gSnowmanWindow;
 
 %ctor {
     @autoreleasepool {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            if (gSnowmanWindow) return;
-            CGRect frame = UIScreen.mainScreen.bounds;
-            SnowmanWindow *window = [[SnowmanWindow alloc] initWithFrame:frame];
-            UIViewController *controller = [UIViewController new];
-            SnowmanView *view = [[SnowmanView alloc] initWithFrame:frame];
-            controller.view = view;
-            window.rootViewController = controller;
-            window.windowLevel = UIWindowLevelAlert + 1;
-            window.backgroundColor = UIColor.clearColor;
-            window.opaque = NO;
-            window.hidden = NO;
-            gSnowmanWindow = window;
-            [view start];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            // Wait until the injected application has an active window scene.
+            __block void (^installWindow)(void);
+            installWindow = ^{
+                if (gSnowmanWindow) {
+                    installWindow = nil;
+                    return;
+                }
+
+                UIWindowScene *activeScene = nil;
+                for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+                    if ([scene isKindOfClass:UIWindowScene.class] &&
+                        scene.activationState == UISceneActivationStateForegroundActive) {
+                        activeScene = (UIWindowScene *)scene;
+                        break;
+                    }
+                }
+
+                if (!activeScene) {
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
+                                   dispatch_get_main_queue(), installWindow);
+                    return;
+                }
+
+                CGRect frame = activeScene.coordinateSpace.bounds;
+                SnowmanWindow *window = [[SnowmanWindow alloc] initWithWindowScene:activeScene];
+                window.frame = frame;
+                UIViewController *controller = [UIViewController new];
+                SnowmanView *view = [[SnowmanView alloc] initWithFrame:frame];
+                controller.view = view;
+                window.rootViewController = controller;
+                window.windowLevel = UIWindowLevelAlert + 1;
+                window.backgroundColor = UIColor.clearColor;
+                window.opaque = NO;
+                window.hidden = NO;
+                gSnowmanWindow = window;
+                [window makeKeyAndVisible];
+                [view start];
+                NSLog(@"[Snowman] Overlay attached to active UIWindowScene");
+                installWindow = nil;
+            };
+
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), installWindow);
         });
     }
 }
