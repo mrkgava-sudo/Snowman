@@ -7,10 +7,16 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          brew update
+          brew install ldid
+          command -v ldid
 
       - name: Install Theos
         run: |
@@ -21,6 +27,11 @@ jobs:
       - name: Build package
         run: |
           make package FINALPACKAGE=1
+
+      - name: Verify package
+        run: |
+          test -n "$(find packages -maxdepth 1 -name '*.deb' -print -quit)"
+          dpkg-deb --info packages/*.deb
 
       - name: Upload deb
         uses: actions/upload-artifact@v4
