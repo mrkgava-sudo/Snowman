@@ -15,7 +15,7 @@ jobs:
       - name: Install build dependencies
         run: |
           brew update
-          brew install ldid
+          brew install ldid dpkg
           command -v ldid
 
       - name: Install Theos
