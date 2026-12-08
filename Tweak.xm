@@ -136,18 +136,17 @@ static inline CGPoint SMMul(CGPoint a, CGFloat s) {
 
 - (void)start {
     if (_motion.deviceMotionAvailable) {
-        __weak typeof(self) weakSelf = self;
+        SnowmanView *view = self;
         [_motion startDeviceMotionUpdatesToQueue:NSOperationQueue.mainQueue
                                      withHandler:^(CMDeviceMotion *motion, NSError *error) {
-            __strong typeof(weakSelf) self = weakSelf;
-            if (!self || error || !motion) return;
+            if (error || !motion) return;
             // Keep the character calm when the phone is flat, but project real gravity
             // into the display plane when the phone is lifted or rotated.
-            self->_gravity = CGPointMake(motion.gravity.x, -motion.gravity.y);
-            self->_userAcceleration = CGPointMake(motion.userAcceleration.x,
+            view->_gravity = CGPointMake(motion.gravity.x, -motion.gravity.y);
+            view->_userAcceleration = CGPointMake(motion.userAcceleration.x,
                                                    -motion.userAcceleration.y);
-            self->_rotationRate = motion.rotationRate.z;
-            self->_lastMotionTime = CACurrentMediaTime();
+            view->_rotationRate = motion.rotationRate.z;
+            view->_lastMotionTime = CACurrentMediaTime();
         }];
     }
     _lastFrame = CACurrentMediaTime();
