@@ -522,8 +522,7 @@ static SnowmanView *gSnowmanView;
 }
 %end
 
-static SnowmanWindow *gSnowmanWindow;
-static SnowmanView *gSnowmanView;
+
 
 static void SnowmanInstallWindow(void) {
     if (gSnowmanWindow) return;
